@@ -147,12 +147,13 @@ class Classroom:
                                                   lower=lower, upper=upper), 201)
         return int(page.value('revision-id'))
 
-    def save_draft(self, lesson_id, candidates, cards, facts, *, form=None, title='接合辨识'):
+    def save_draft(self, lesson_id, candidates, cards, facts, *, form=None, title='接合辨识', hint_mode=None):
         if form is None:
             form = self.browser.get('/lessons/new').form('/lessons')
         candidate_lines = '\n'.join(f'{specimen_id} {revision_id}' for specimen_id, revision_id in candidates.items())
+        extra = {} if hint_mode is None else {'hint_mode': hint_mode}
         response = self.browser.submit(form, lesson_id=lesson_id, title=title, candidates=candidate_lines,
-                                       cards=cards, facts=facts)
+                                       cards=cards, facts=facts, **extra)
         return int(require_status(response, 201).value('draft-id'))
 
     def release(self, lesson_id, draft_id):

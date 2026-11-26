@@ -88,6 +88,10 @@ def list_hint_receipts(connection, practice_id):
     return tuple(HintReceipt(row['id'], row['practice_id'], row['card_id'], row['text']) for row in rows)
 
 
+def first_receipt_for_card(history, card_id):
+    return next((receipt for receipt in history if receipt.card_id == card_id), None)
+
+
 def insert_first_answer(connection, practice_id, choice):
     connection.execute('INSERT INTO first_answers (practice_id, choice) VALUES (?, ?)', (practice_id, choice.value))
     return FirstAnswer(practice_id, choice)

@@ -29,6 +29,7 @@ class ReleasedLesson:
     draft_id: int
     title: str
     candidates: tuple[ReleasedCandidate, ...]
+    hint_mode: str = 'plain'
 
 
 def create_release_schema(connection):
@@ -38,16 +39,20 @@ def create_release_schema(connection):
             lesson_id TEXT NOT NULL,
             draft_id INTEGER NOT NULL REFERENCES lesson_drafts(id),
             title TEXT NOT NULL,
-            candidates TEXT NOT NULL
+            candidates TEXT NOT NULL,
+            hint_mode TEXT NOT NULL DEFAULT 'plain'
         )
     ''')
+    columns = {row['name'] for row in connection.execute('PRAGMA table_info(releases)')}
+    if 'hint_mode' not in columns:
+        connection.execute("ALTER TABLE releases ADD COLUMN hint_mode TEXT NOT NULL DEFAULT 'plain'")
 
 
 def save_release_snapshot(connection, snapshot):
-    candidates = json.dumps([asdict(candidate) for candidate in snapshot.candidates], ensure_ascii=False)
+    cards = json.dumps([asdict(candidate) for candidate in snapshot.candidates], ensure_ascii=False)
     cursor = connection.execute('''
-        INSERT INTO releases (lesson_id, draft_id, title, candidates) VALUES (?, ?, ?, ?)
-    ''', (snapshot.lesson_id, snapshot.draft_id, snapshot.title, candidates))
+        INSERT INTO releases (lesson_id, draft_id, title, candidates, hint_mode) VALUES (?, ?, ?, ?, ?)
+    ''', (snapshot.lesson_id, snapshot.draft_id, snapshot.title, cards, snapshot.hint_mode))
     return replace(snapshot, id=cursor.lastrowid)
 
 
@@ -61,7 +66,12 @@ def _read_release(row):
             measurement=Measurement(**measurement),
             cards=tuple(ReleasedCard(**card) for card in data['cards']),
         ))
-    return ReleasedLesson(row['id'], row['lesson_id'], row['draft_id'], row['title'], tuple(candidates))
+    try:
+        hint_mode = row['hint_mode']
+    except (IndexError, KeyError):
+        hint_mode = 'plain'
+    return ReleasedLesson(row['id'], row['lesson_id'], row['draft_id'], row['title'],
+                          tuple(candidates), hint_mode or 'plain')
 
 
 def get_release(connection, release_id):

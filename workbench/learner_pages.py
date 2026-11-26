@@ -1,7 +1,7 @@
 from editions.snapshots import require_released_candidate
 from feedback.reasons import format_fit_reason
 from practice.answers import InvalidAnswer, read_answer_result, submit_answer
-from practice.hints import UnknownHint, receive_hint
+from practice.hints import CardClosed, UnknownHint, receive_hint
 from practice.records import UnknownPractice, list_hint_receipts, require_session
 from specimens.fit_rules import FitClass
 from workbench.navigation import definition_list, error_page, escape_text, form_action, render_hint_history, render_page
@@ -31,6 +31,8 @@ def _card_section(session, cards):
         f'<form method="post" action="{action}"><input type="hidden" name="card_id" '
         f'value="{escape_text(card.id)}"><button>{escape_text(card.label)}</button></form>' for card in cards
     )
+    if not forms:
+        return '<section><h2>领取事实提示</h2><p>本轮已无可领取的卡。</p></section>'
     return f'<section><h2>领取事实提示</h2><div class="card-actions">{forms}</div></section>'
 
 
@@ -48,12 +50,24 @@ def render_practice_page(session, cards, history, answer, *, hint=None, error=No
     ), status, teacher=False)
 
 
+def _blind_cards(candidate, history, answered):
+    drawn = {receipt.card_id for receipt in history}
+    if answered:
+        # First claim is over; drawn cards stay reclaimable, undrawn ones are closed.
+        return [card for card in candidate.cards if card.id in drawn]
+    return [card for card in candidate.cards if card.id not in drawn]
+
+
 def _current_page(connection, session, *, hint=None, answer=None, error=None, status=200):
-    _, candidate = require_released_candidate(connection, session.release_id, session.specimen_id)
+    release, candidate = require_released_candidate(connection, session.release_id, session.specimen_id)
     history = hint.history if hint is not None else list_hint_receipts(connection, session.id)
     if answer is None:
         answer = read_answer_result(connection, session)
-    return render_practice_page(session, candidate.cards, history, answer, hint=hint, error=error, status=status)
+    if release.hint_mode == 'blind':
+        cards = _blind_cards(candidate, history, answer is not None)
+    else:
+        cards = candidate.cards
+    return render_practice_page(session, cards, history, answer, hint=hint, error=error, status=status)
 
 
 def show_practice(connection, practice_id):
@@ -69,6 +83,9 @@ def submit_hint_form(connection, practice_id, form):
         hint = receive_hint(connection, practice_id, form.get('card_id', ''))
     except (UnknownPractice, UnknownHint) as error:
         return error_page(404, error, teacher=False)
+    except CardClosed:
+        return _current_page(connection, require_session(connection, practice_id),
+                             error='首次作答之后不再实发尚未领取的卡。', status=409)
     return _current_page(connection, hint.session, hint=hint)
 
 

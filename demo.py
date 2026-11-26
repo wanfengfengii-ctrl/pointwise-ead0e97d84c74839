@@ -1,7 +1,10 @@
+import io
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import check_blind
 from tests.support import Classroom
 from workbench.application import load_demo
 
@@ -9,6 +12,15 @@ from workbench.application import load_demo
 def _require_equal(actual, expected):
     if actual != expected:
         raise AssertionError(f'Expected {expected!r}, got {actual!r}')
+
+
+def _blind_scenario():
+    """Run this round's real card draws and review, reusing the joint check's recorded output."""
+    capture = io.StringIO()
+    with redirect_stdout(capture):
+        check_blind.main()
+    line = next(row for row in capture.getvalue().splitlines() if row.startswith('POINTWISE_SCENARIO '))
+    return json.loads(line.removeprefix('POINTWISE_SCENARIO '))
 
 
 def main():
@@ -53,16 +65,30 @@ def main():
                                  'new_fit': newer_review.value('expected-fit')}
             _require_equal(actual, expected)
             _require_equal(downstream_actual, downstream_expected)
+            blind = _blind_scenario()
+            _require_equal([row['card_order'] for row in blind['observations']],
+                           [['insert', 'contact'], ['contact', 'insert']])
+            _require_equal(blind['observations'][0]['actual']['A'], ['允许间隙下限为 1 毫米', '内宽为 12 毫米'])
+            _require_equal(blind['review']['received'][0][1], '内宽为 12 毫米')
+            _require_equal(blind['review']['received'][1][1], '允许间隙下限为 1 毫米')
+            _require_equal(blind['review']['first_answer'], '高于区间')
+            _require_equal(blind['review']['grade'], '错误')
+            _require_equal(blind['rejected'], [422, 422])
             evidence = {
                 'case_id': 'V8',
                 'input': {'specimen_id': 'A', 'old_mm': [12, 10, 1, 2],
                           'new_mm': [13, 10, 1, 2], 'choice': 'above'},
                 'expected': expected, 'actual': actual,
                 'downstream_expected': downstream_expected, 'downstream_actual': downstream_actual,
-                'code_paths': ['specimens/fit_rules.py', 'editions/release.py', 'editions/snapshots.py',
-                               'practice/hints.py', 'practice/answers.py', 'feedback/reviews.py',
-                               'workbench/review_pages.py'],
-                'oracle': '手算 12−10=2 等于闭区间 [1,2] 的上界，13−10=3 超过上限。两场均答高于区间，因此旧错新对。',
+                'blind_hints': {'orders': [row['card_order'] for row in blind['observations']],
+                                'actual': blind['observations'][0]['actual'],
+                                'review': blind['review'], 'rejected': blind['rejected']},
+                'code_paths': ['specimens/fit_rules.py', 'editions/proofs.py', 'editions/release.py',
+                               'editions/snapshots.py', 'practice/hints.py', 'practice/answers.py',
+                               'feedback/reviews.py', 'workbench/learner_pages.py',
+                               'workbench/review_pages.py', 'workbench/teacher_pages.py'],
+                'oracle': '手算 12−10=2 等于闭区间 [1,2] 的上界，13−10=3 超过上限。两场均答高于区间，因此旧错新对。'
+                          '保留答案样例中 A 与 B 共享可见前缀、C 与 D 共享，每个已见前缀都含两类，A 首答高于区间判错。',
             }
             print('POINTWISE_SCENARIO ' + json.dumps(evidence, ensure_ascii=False, sort_keys=True))
     return 0

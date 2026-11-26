@@ -11,12 +11,13 @@ def build_release_snapshot(proof):
             measurement=candidate.revision.measurement,
             cards=tuple(
                 ReleasedCard(fact.card_id, labels[fact.card_id], fact.field, fact.value, fact.text)
-                for fact in candidate.facts
+                for fact in candidate.sends
             ),
         )
         for candidate in proof.candidates
     )
-    return ReleasedLesson(0, proof.draft.lesson_id, proof.draft.id, proof.draft.title, candidates)
+    return ReleasedLesson(0, proof.draft.lesson_id, proof.draft.id, proof.draft.title, candidates,
+                          proof.draft.hint_mode)
 
 
 def release_lesson(connection, lesson_id, draft_id):

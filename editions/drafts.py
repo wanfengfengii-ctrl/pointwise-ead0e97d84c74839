@@ -4,6 +4,9 @@ from dataclasses import asdict, dataclass
 from editions.fact_checks import FactClaim
 
 
+HINT_MODES = ('plain', 'blind')
+
+
 @dataclass(frozen=True)
 class DraftCandidate:
     specimen_id: str
@@ -24,6 +27,7 @@ class LessonDraft:
     candidates: tuple[DraftCandidate, ...]
     cards: tuple[DraftCard, ...]
     claims: tuple[FactClaim, ...]
+    hint_mode: str = 'plain'
 
 
 def create_draft_schema(connection):
@@ -40,9 +44,12 @@ def create_draft_schema(connection):
     ''')
 
 
-def save_draft(connection, lesson_id, title, candidates, cards, claims):
+def save_draft(connection, lesson_id, title, candidates, cards, claims, hint_mode='plain'):
     candidates, cards, claims = tuple(candidates), tuple(cards), tuple(claims)
+    if hint_mode not in HINT_MODES:
+        hint_mode = 'plain'
     configuration = json.dumps({
+        'hint_mode': hint_mode,
         'candidates': [asdict(candidate) for candidate in candidates],
         'cards': [asdict(card) for card in cards],
         'claims': [asdict(claim) for claim in claims],
@@ -50,7 +57,7 @@ def save_draft(connection, lesson_id, title, candidates, cards, claims):
     cursor = connection.execute('''
         INSERT INTO lesson_drafts (lesson_id, title, configuration) VALUES (?, ?, ?)
     ''', (lesson_id, title, configuration))
-    return LessonDraft(cursor.lastrowid, lesson_id, title, candidates, cards, claims)
+    return LessonDraft(cursor.lastrowid, lesson_id, title, candidates, cards, claims, hint_mode)
 
 
 def _read_draft(row):
@@ -60,6 +67,7 @@ def _read_draft(row):
         tuple(DraftCandidate(**data) for data in configuration['candidates']),
         tuple(DraftCard(**data) for data in configuration['cards']),
         tuple(FactClaim(**data) for data in configuration['claims']),
+        configuration.get('hint_mode', 'plain'),
     )
 
 
