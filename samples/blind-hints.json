@@ -1,0 +1,12 @@
+{
+  "measurements": {"A": [12, 10, 1, 2], "B": [12, 9, 1, 2], "C": [15, 9, 2, 6], "D": [15, 10, 2, 4]},
+  "cards": {"contact": "接触卡", "insert": "试插卡"},
+  "facts": [
+    ["A", "contact", "insert_width", 10], ["B", "contact", "insert_width", 9],
+    ["C", "contact", "insert_width", 9], ["D", "contact", "insert_width", 10],
+    ["A", "contact", "inner_width", 12], ["B", "contact", "inner_width", 12],
+    ["C", "contact", "inner_width", 15], ["D", "contact", "inner_width", 15],
+    ["A", "insert", "lower", 1], ["B", "insert", "lower", 1],
+    ["C", "insert", "lower", 2], ["D", "insert", "lower", 2]
+  ]
+}

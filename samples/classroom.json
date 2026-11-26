@@ -1,0 +1,13 @@
+{
+  "lesson_id": "classroom",
+  "title": "试插间隙辨识",
+  "measurements": [
+    {"specimen_id": "A", "inner_width": 12, "insert_width": 10, "lower": 1, "upper": 2},
+    {"specimen_id": "B", "inner_width": 15, "insert_width": 12, "lower": 1, "upper": 2}
+  ],
+  "cards": [{"id": "gap", "label": "间隙事实"}],
+  "facts": [
+    {"specimen_id": "A", "card_id": "gap", "field": "gap", "value": 2},
+    {"specimen_id": "B", "card_id": "gap", "field": "gap", "value": 3}
+  ]
+}
